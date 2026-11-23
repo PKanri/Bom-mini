@@ -124,8 +124,22 @@ function cloudSave(snapshot) {
     for(const [id,old] of bomCloud.baseline)if(!docs.has(id))changes.push({...old,expected:old.revision,remove:true});
     if(bomCloud.member.role!=='admin' && changes.some(c=>!(c.kind==='master' && c.id==='master' && !c.remove) && !(c.kind==='count' && c.branch===bomCloud.member.branch)))throw Error('บัญชีสาขาแก้ไขสูตรกลางและยอดนับของสาขาตนเองได้เท่านั้น');
     if(!changes.length)return;
-    const result=await cloudRequest('/rest/v1/rpc/bom_save',{method:'POST',body:JSON.stringify({changes})});
-    for(const change of changes){if(change.remove)bomCloud.baseline.delete(change.id);else bomCloud.baseline.set(change.id,{...docs.get(change.id),revision:result.find(r=>r.id===change.id).revision});}
+    // Month documents are rewritten whole, so one request can be many MB and hit the
+    // database statement timeout. Send small groups; each group is its own transaction.
+    const groups=[];let group=[],size=0;
+    for(const change of changes){
+      const bytes=change.remove?200:JSON.stringify(change.payload).length;
+      if(group.length&&(size+bytes>1500000||group.length>=20)){groups.push(group);group=[];size=0;}
+      group.push(change);size+=bytes;
+    }
+    if(group.length)groups.push(group);
+    let done=0;
+    for(const part of groups){
+      cloudStatus(`กำลังบันทึกลง Supabase ${done}/${changes.length} เอกสาร…`);
+      const result=await cloudRequest('/rest/v1/rpc/bom_save',{method:'POST',body:JSON.stringify({changes:part})});
+      for(const change of part){if(change.remove)bomCloud.baseline.delete(change.id);else bomCloud.baseline.set(change.id,{...docs.get(change.id),revision:result.find(r=>r.id===change.id).revision});}
+      done+=part.length;
+    }
     cloudStatus('บันทึกลง Supabase แล้ว · '+new Date().toLocaleTimeString('th-TH'));
   };
   const pending=bomCloud.queue.catch(()=>{}).then(save);
