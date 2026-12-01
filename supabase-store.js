@@ -56,7 +56,7 @@ function cloudRestore(docs) {
   appState.selectedMenuId=appState.recipes[0]?.menuId;
 }
 function cloudArrangeNavigation(isBranch) {
-  const order=isBranch?['bom','branch-check','count','variance','import','stock-overview']:['bom','import','count','variance','branch-check','stock-overview'];
+  const order=isBranch?['bom','branch-check','count','variance','import','stock-overview','stock-daily']:['bom','import','count','variance','branch-check','stock-overview','stock-daily'];
   const check=$w('nav-tab-branch-check');
   check.textContent='✅ '+(isBranch?'2':'5')+'. ตรวจสต็อกก่อนปิดวัน';
   const container=check.parentElement;
@@ -75,7 +75,7 @@ function cloudRender() {
   $w('cloudRestoreMenu').hidden=bomCloud.member?.role!=='admin';
   $w('criticalLayoutPanel').hidden=bomCloud.member?.role!=='admin';
   $w('addBranchPanel').hidden=bomCloud.member?.role!=='admin';
-  $w('nav-tab-stock-overview').hidden=bomCloud.member?.role!=='admin';
+  $w('nav-tab-stock-overview').hidden=bomCloud.member?.role!=='admin';$w('nav-tab-stock-daily').hidden=bomCloud.member?.role!=='admin';
   cloudArrangeNavigation(Boolean(branch));
   if(typeof resetStockOverview==='function')resetStockOverview();
   if(branch)switchTab('tab-branch-check');
@@ -201,7 +201,7 @@ function cloudAuthView(unlocked) {
 }
 function cloudClearSession() {
   cloudArrangeNavigation(false);
-  $w('nav-tab-stock-overview').hidden=true;
+  $w('nav-tab-stock-overview').hidden=true;$w('nav-tab-stock-daily').hidden=true;
   $w('cloudRestoreMenu').hidden=true;
   $w('criticalLayoutPanel').hidden=true;
   $w('addBranchPanel').hidden=true;

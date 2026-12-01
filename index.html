@@ -150,6 +150,7 @@
         </button>
         <button onclick="switchTab('tab-branch-check')" id="nav-tab-branch-check" class="tab-btn flex items-center gap-2 px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 whitespace-nowrap"><span>✅</span> 5. ตรวจสต็อกก่อนปิดวัน</button>
         <button onclick="switchTab('tab-stock-overview')" id="nav-tab-stock-overview" hidden class="tab-btn flex items-center gap-2 px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 whitespace-nowrap"><span>🏬</span> 6. สต็อกคงเหลือแต่ละสาขา</button>
+        <button onclick="switchTab('tab-stock-daily')" id="nav-tab-stock-daily" hidden class="tab-btn flex items-center gap-2 px-3 py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 whitespace-nowrap"><span>📅</span> 7. สต็อกคงเหลือรายวัน</button>
       </div>
     </div>
   </header>
@@ -371,8 +372,8 @@
           <div><label for="materialUsageSelect" class="block text-sm font-semibold mb-2">เลือกวัตถุดิบหลัก</label>
             <select id="materialUsageSelect" onchange="renderMaterialUsageMenus()" class="w-full border border-slate-200 rounded-xl p-3 text-sm"></select>
           </div>
-          <div class="md:col-span-2"><p id="materialUsageSummary" class="font-semibold mb-3" aria-live="polite"></p>
-            <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-slate-50"><tr><th class="p-3">รหัสเมนู</th><th class="p-3">ชื่อเมนู</th></tr></thead><tbody id="materialUsageBody" class="divide-y divide-slate-100"></tbody></table></div>
+          <div class="md:col-span-2"><div class="flex flex-wrap items-center justify-between gap-3 mb-3"><p id="materialUsageSummary" class="font-semibold" aria-live="polite"></p><button type="button" onclick="exportMaterialUsage()" class="bg-slate-800 hover:bg-slate-900 text-white px-3.5 py-2 rounded-xl text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-colors">📑 ส่งออก Excel</button></div>
+            <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-slate-50"><tr><th class="p-3">รหัสเมนู</th><th class="p-3">ชื่อเมนู</th><th class="p-3 text-right">ปริมาณที่ใช้/จาน</th><th class="p-3">หน่วย</th></tr></thead><tbody id="materialUsageBody" class="divide-y divide-slate-100"></tbody></table></div>
           </div>
         </div>
       </div>
@@ -828,6 +829,22 @@
       </div>
       <style>.stock-layout-panel{padding:12px;border:1px solid #e5e7eb;border-radius:12px}.stock-layout-list{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;max-height:260px;overflow:auto}.stock-layout-row{display:flex;align-items:center;gap:6px;border:1px solid #e5e7eb;border-radius:10px;padding:8px;background:#f8fafc}.stock-layout-row button{padding:2px 8px;border:1px solid #e5e7eb;border-radius:6px;background:white}.stock-layout-row button:disabled{opacity:.3}.stock-overview-scroll-controls{position:sticky;bottom:12px;z-index:20;display:flex;align-items:center;gap:14px;padding:12px 16px;margin-top:12px;background:#fff;border:1px solid #e5e7eb;border-radius:14px;box-shadow:0 2px 8px #0000000a}.stock-overview-scroll-controls[hidden]{display:none}.stock-overview-scroll-controls input{flex:1;min-width:0;accent-color:#6b7280;cursor:pointer}.stock-overview-scroll-controls button{pointer-events:auto;display:flex;align-items:center;justify-content:center;width:42px;height:42px;border:1px solid #e5e7eb;border-radius:12px;background:#fff;color:#4b5563;font-family:Arial,sans-serif;font-size:24px;box-shadow:0 2px 8px #0000000a;cursor:pointer}.stock-overview-scroll-controls button:hover:not(:disabled){background:#f3f4f6;color:#111827}.stock-overview-scroll-controls button:focus-visible{outline:2px solid #9ca3af;outline-offset:2px}.stock-overview-scroll-controls button:disabled{color:#d1d5db;cursor:default}.stock-overview-table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}.stock-overview-table th,.stock-overview-table td{padding:10px;border-bottom:1px solid #dbe3ee;border-right:1px solid #dbe3ee;min-width:150px}.stock-overview-table th{background:#eef2f7}.stock-overview-table th:first-child,.stock-overview-table td:first-child{position:sticky;left:0;min-width:240px;background:#f8fafc}.stock-overview-table td{text-align:right}.stock-overview-table td:first-child{text-align:left;font-weight:700}.stock-overview-table td:first-child small{font-weight:400}.stock-overview-table small{display:block;color:#64748b}.stock-overview-table .pending{color:#94a3b8;font-size:12px}</style>
     </section>
+    <section id="tab-stock-daily" class="tab-content hidden space-y-5">
+      <div class="bg-white rounded-2xl border p-5 space-y-4">
+        <h2 class="text-lg font-bold">📅 สต็อกคงเหลือรายวัน</h2>
+        <p class="text-sm text-slate-600">ดูยอดวัตถุดิบสำคัญคงเหลือของแต่ละสาขาเป็นรายวัน ตั้งแต่วันเริ่มต้นถึงวันสิ้นสุดที่เลือก ใช้ยอดนับจริงที่บันทึกในหน้า 3 หากวันไหนสาขาไม่ได้บันทึก จะแสดงยอดล่าสุดก่อนหน้าเป็นตัวเอียงจาง</p>
+        <div class="flex flex-wrap gap-4 items-end">
+          <label>ตั้งแต่วันที่<input id="stockDailyStart" type="date" onchange="renderStockDaily()" class="block border rounded-lg p-2"></label>
+          <label>ถึงวันที่<input id="stockDailyEnd" type="date" onchange="renderStockDaily()" class="block border rounded-lg p-2"></label>
+          <label>สาขา<select id="stockDailyBranch" onchange="renderStockDaily()" class="block border rounded-lg p-2"></select></label>
+          <label>ค้นหาวัตถุดิบ<input id="stockDailySearch" type="search" oninput="renderStockDaily()" placeholder="ชื่อหรือรหัสวัตถุดิบ" class="block border rounded-lg p-2"></label>
+          <button type="button" onclick="exportStockDaily()" class="bg-slate-800 hover:bg-slate-900 text-white px-3.5 py-2 rounded-xl text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-colors">📑 ส่งออก Excel</button>
+        </div>
+        <p id="stockDailySummary" role="status" class="text-sm text-slate-600"></p>
+        <div id="stockDailyOutput" class="space-y-6"></div>
+      </div>
+      <style>.stock-daily-table th,.stock-daily-table td{min-width:120px}.stock-daily-table th:first-child,.stock-daily-table td:first-child{min-width:240px;z-index:2}.stock-daily-table thead th{position:sticky;top:0;z-index:3}.stock-daily-table thead th:first-child{z-index:4}.stock-daily-table td.sd-carried{font-style:italic;opacity:.55}.sd-branch h3{font-weight:700;margin-bottom:8px}.sd-scroll{overflow:auto;max-height:70vh}</style>
+    </section>
     <section id="tab-restore" class="tab-content hidden space-y-5">
       <div class="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
         <h2 class="text-lg font-bold">🗂️ นำไฟล์สำรอง JSON กลับมาดูรายงานย้อนหลัง</h2>
@@ -1122,7 +1139,7 @@
 
     // 2. TAB SWITCHING FUNCTION
     function switchTab(tabId) {
-      if(['tab-stock-overview','tab-restore'].includes(tabId) && (typeof bomCloud==='undefined'||bomCloud.member?.role!=='admin'))return;
+      if(['tab-stock-overview','tab-stock-daily','tab-restore'].includes(tabId) && (typeof bomCloud==='undefined'||bomCloud.member?.role!=='admin'))return;
       document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
       document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.classList.remove('active', 'text-emerald-700', 'bg-emerald-50', 'border', 'border-emerald-200');
@@ -1143,6 +1160,7 @@
       if (tabId === 'tab-variance') renderVarianceDashboard();
       if (tabId === 'tab-branch-check') openBranchCheck();
       if (tabId === 'tab-stock-overview') openStockOverview();
+      if (tabId === 'tab-stock-daily') openStockDaily();
       if (tabId === 'tab-import' && typeof renderMissingImportBom==='function') renderMissingImportBom();
     }
 
@@ -1179,17 +1197,41 @@
       select.value=appState.materials.some(m=>m.id===previous)?previous:'';
       renderMaterialUsageMenus();
     }
+    function exportMaterialUsage() {
+      try {
+        if(typeof XLSX==='undefined')throw Error('ไม่พบตัวส่งออก Excel กรุณาโหลดหน้าเว็บใหม่');
+        const id=document.getElementById('materialUsageSelect').value;
+        const mats=id?appState.materials.filter(m=>m.id===id):appState.materials;
+        const rows=[['รหัสวัตถุดิบ','วัตถุดิบ','รหัสเมนู','ชื่อเมนู','ปริมาณที่ใช้/จาน','หน่วย']];
+        for(const mat of mats)for(const r of appState.recipes)for(const item of r.items.filter(i=>i.materialId===mat.id)){
+          const review=item.unitReview||!Number.isFinite(item.netQty);
+          rows.push([mat.code,mat.name,r.menuCode,r.menuName,review?'รอตรวจหน่วย':item.netQty,review?'':(item.recipeUnit||recipeUnits(mat)[0]?.label||mat.baseUnit||'')]);
+        }
+        if(rows.length===1)throw Error('ไม่มีเมนูที่ใช้วัตถุดิบตามที่เลือกให้ส่งออก');
+        const sheet=XLSX.utils.aoa_to_sheet(rows);
+        sheet['!cols']=[{wch:14},{wch:34},{wch:14},{wch:46},{wch:16},{wch:18}];
+        const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,'เมนูที่ใช้วัตถุดิบ');
+        const mat=id&&mats[0];
+        XLSX.writeFile(book,'เมนูที่ใช้วัตถุดิบ_'+(mat?mat.code:'ทุกวัตถุดิบ')+'.xlsx');
+      } catch(e) { appAlert(e.message); }
+    }
     function renderMaterialUsageMenus() {
       const id=document.getElementById('materialUsageSelect').value;
       const rows=appState.recipes.filter(r=>r.items.some(item=>item.materialId===id));
       const body=document.getElementById('materialUsageBody');body.replaceChildren();
       document.getElementById('materialUsageSummary').textContent=id?'เมนูที่ใช้วัตถุดิบนี้ '+rows.length+' เมนู':'เลือกวัตถุดิบเพื่อดูเมนูที่ใช้ในสูตร BOM';
+      const mat=appState.materials.find(m=>m.id===id);
       rows.forEach(r=>{
-        const tr=document.createElement('tr');
-        [r.menuCode,r.menuName].forEach(value=>{const td=document.createElement('td');td.className='p-3';td.textContent=value;tr.appendChild(td);});
-        body.appendChild(tr);
+        // A menu normally lists a material once; show one row per recipe line if it repeats.
+        r.items.filter(item=>item.materialId===id).forEach(item=>{
+          const review=item.unitReview||!Number.isFinite(item.netQty);
+          const unit=item.recipeUnit||recipeUnits(mat)[0]?.label||mat?.baseUnit||'';
+          const tr=document.createElement('tr');
+          [[r.menuCode,''],[r.menuName,''],[review?'รอตรวจหน่วย':item.netQty.toLocaleString('th-TH',{maximumFractionDigits:3}),' text-right'],[review?'':unit,'']].forEach(([value,cls])=>{const td=document.createElement('td');td.className='p-3'+cls;td.textContent=value;tr.appendChild(td);});
+          body.appendChild(tr);
+        });
       });
-      if(id&&!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=2;td.className='p-3 text-slate-500';td.textContent='ยังไม่มีเมนูที่ใช้วัตถุดิบนี้ในสูตร BOM';tr.appendChild(td);body.appendChild(tr);}
+      if(id&&!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=4;td.className='p-3 text-slate-500';td.textContent='ยังไม่มีเมนูที่ใช้วัตถุดิบนี้ในสูตร BOM';tr.appendChild(td);body.appendChild(tr);}
     }
     function renderBomModule() {
       renderMaterialUsageSelector();
@@ -2397,13 +2439,14 @@
   <script src="supabase-config.js"></script>
   <script src="workflow.js?v=20261111-zero"></script>
   <script src="count-units.js?v=20261105-recipe-120g"></script>
-  <script src="supabase-store.js?v=20261123-chunk"></script>
+  <script src="supabase-store.js?v=20261201-daily2"></script>
   <script src="data-cleanup.js?v=20261110-confirm2"></script>
   <script src="data-restore.js?v=20261023-dialog"></script>
   <script src="branch-check.js?v=20261110-clean"></script>
   <script src="menu-requests.js?v=20261110-reported"></script>
   <script src="branch-bom-usage.js?v=20261110-warn"></script>
   <script src="stock-overview.js?v=20261026-black-grid"></script>
+  <script src="stock-daily.js?v=20261201-daily3"></script>
   <script src="critical-layout.js?v=20261025"></script>
   <dialog id="materialMasterDialog" class="ponn-dialog" aria-label="แก้ไขข้อมูลวัตถุดิบหลัก" oncancel="if(masterSaving)event.preventDefault()">
     <h2 id="masterTitle">แก้ไขข้อมูลวัตถุดิบหลัก</h2>
