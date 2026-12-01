@@ -1197,6 +1197,12 @@
       select.value=appState.materials.some(m=>m.id===previous)?previous:'';
       renderMaterialUsageMenus();
     }
+    // netQty is stored in the material's base unit; convert it to the unit the recipe shows.
+    function materialUsageQuantity(item,mat) {
+      const units=recipeUnits(mat);
+      const unit=units.find(u=>u.label===item.recipeUnit)||units[units.length-1]||{label:mat?.baseUnit||'',factor:1};
+      return {qty:item.netQty/unit.factor,unit:unit.label};
+    }
     function exportMaterialUsage() {
       try {
         if(typeof XLSX==='undefined')throw Error('ไม่พบตัวส่งออก Excel กรุณาโหลดหน้าเว็บใหม่');
@@ -1205,7 +1211,7 @@
         const rows=[['รหัสวัตถุดิบ','วัตถุดิบ','รหัสเมนู','ชื่อเมนู','ปริมาณที่ใช้/จาน','หน่วย']];
         for(const mat of mats)for(const r of appState.recipes)for(const item of r.items.filter(i=>i.materialId===mat.id)){
           const review=item.unitReview||!Number.isFinite(item.netQty);
-          rows.push([mat.code,mat.name,r.menuCode,r.menuName,review?'รอตรวจหน่วย':item.netQty,review?'':(item.recipeUnit||recipeUnits(mat)[0]?.label||mat.baseUnit||'')]);
+          rows.push([mat.code,mat.name,r.menuCode,r.menuName,review?'รอตรวจหน่วย':materialUsageQuantity(item,mat).qty,review?'':materialUsageQuantity(item,mat).unit]);
         }
         if(rows.length===1)throw Error('ไม่มีเมนูที่ใช้วัตถุดิบตามที่เลือกให้ส่งออก');
         const sheet=XLSX.utils.aoa_to_sheet(rows);
@@ -1225,9 +1231,9 @@
         // A menu normally lists a material once; show one row per recipe line if it repeats.
         r.items.filter(item=>item.materialId===id).forEach(item=>{
           const review=item.unitReview||!Number.isFinite(item.netQty);
-          const unit=item.recipeUnit||recipeUnits(mat)[0]?.label||mat?.baseUnit||'';
+          const shown=materialUsageQuantity(item,mat);
           const tr=document.createElement('tr');
-          [[r.menuCode,''],[r.menuName,''],[review?'รอตรวจหน่วย':item.netQty.toLocaleString('th-TH',{maximumFractionDigits:3}),' text-right'],[review?'':unit,'']].forEach(([value,cls])=>{const td=document.createElement('td');td.className='p-3'+cls;td.textContent=value;tr.appendChild(td);});
+          [[r.menuCode,''],[r.menuName,''],[review?'รอตรวจหน่วย':shown.qty.toLocaleString('th-TH',{maximumFractionDigits:8}),' text-right'],[review?'':shown.unit,'']].forEach(([value,cls])=>{const td=document.createElement('td');td.className='p-3'+cls;td.textContent=value;tr.appendChild(td);});
           body.appendChild(tr);
         });
       });
