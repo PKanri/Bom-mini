@@ -330,7 +330,18 @@ async function deleteSavedImport(key) {
 }
 function renderImportHistory() {
   renderMissingImportBom();
-  $w('importHistory').innerHTML = Object.entries(workflow.batches).map(([key,b])=>`<li class="flex items-start justify-between gap-2"><span>${esc(labels[b.type])} · ${esc(b.file)} · ${esc(b.start)} ถึง ${esc(b.end)} · ${b.branches.length} สาขา · ${fmt(b.sourceRows)} แถว</span>${bomCloud.member?.role==='admin'?`<button type="button" data-batch-key="${esc(key)}" onclick="deleteSavedImport(this.dataset.batchKey)" class="shrink-0 border border-rose-200 text-rose-600 rounded-lg px-3 py-1 hover:bg-rose-50" ${adminImportSaving?'disabled':''}>เลือกข้อมูลที่จะลบ</button>`:''}</li>`).join('') || '<li>ยังไม่มีไฟล์ส่วนกลางที่บันทึก</li>';
+  // Group by month (newest open, older collapsed) and fold long file lists so the panel stays short.
+  const fileList=b=>Array.isArray(b.files)&&b.files.length?b.files:String(b.file||'').split(' / ').filter(Boolean);
+  const fileText=b=>{const f=fileList(b);if(f.length<=2)return esc(f.join(' / '));
+    return `${esc(f.slice(-2).join(' / '))} <details class="inline"><summary class="inline cursor-pointer text-slate-500">และอีก ${f.length-2} ไฟล์ก่อนหน้า</summary>${esc(f.slice(0,-2).join(' / '))}</details>`;};
+  const typeOrder=Object.keys(labels),groups=new Map();
+  for(const [key,b] of Object.entries(workflow.batches)){const month=b.month||String(key).split(':')[1]||'';if(!groups.has(month))groups.set(month,[]);groups.get(month).push([key,b]);}
+  const months=[...groups.keys()].sort().reverse();
+  $w('importHistory').innerHTML = months.map((month,index)=>{
+    const items=groups.get(month).sort((a,b)=>typeOrder.indexOf(a[1].type)-typeOrder.indexOf(b[1].type));
+    const rows=items.map(([key,b])=>`<li class="flex items-start justify-between gap-2"><span>${esc(labels[b.type])} · ${fileText(b)} · ${esc(b.start)} ถึง ${esc(b.end)} · ${b.branches.length} สาขา · ${fmt(b.sourceRows)} แถว</span>${bomCloud.member?.role==='admin'?`<button type="button" data-batch-key="${esc(key)}" onclick="deleteSavedImport(this.dataset.batchKey)" class="shrink-0 border border-rose-200 text-rose-600 rounded-lg px-3 py-1 hover:bg-rose-50" ${adminImportSaving?'disabled':''}>เลือกข้อมูลที่จะลบ</button>`:''}</li>`).join('');
+    return `<li><details ${index===0?'open':''}><summary class="cursor-pointer font-semibold">เดือน ${esc(month.slice(5,7)+'/'+month.slice(0,4))} · ${items.length} รายการ</summary><ul class="mt-2 space-y-2">${rows}</ul></details></li>`;
+  }).join('') || '<li>ยังไม่มีไฟล์ส่วนกลางที่บันทึก</li>';
   if(typeof refreshCleanupPeriods==='function')refreshCleanupPeriods();
 }
 function refreshWorkflowSelectors() {
@@ -712,7 +723,7 @@ function latestReportCount(source,branch,code,before) {
 function buildReport(branch,start,end,source=workflow,allowCentralCoverage=true,availableOnly=false) {
   const dates=dateRange(start,end), entries=typeof orderedCountEntries==='function'?orderedCountEntries():criticalEntries();
   if (!dates.length || dates.length>366) return [];
-  const issues=new Set(), totals=new Map(entries.map(([code])=>[code,{in:0,out:0,bom:0,details:{in:[],out:[],waste:[],bom:[]}}]));
+  const issues=new Set(), soldMenus=new Set(), totals=new Map(entries.map(([code])=>[code,{in:0,out:0,bom:0,details:{in:[],out:[],waste:[],bom:[]}}]));
   for (const date of dates) {
     const batches={};
     for (const type of Object.keys(labels)) {
@@ -745,6 +756,7 @@ function buildReport(branch,start,end,source=workflow,allowCentralCoverage=true,
       });
     }
     rowsFor(batches.SALES,branch,date).filter(r=>r.qty!==0).forEach(sale=>{
+      soldMenus.add(sale.code);
       const recipe=appState.recipes.find(r=>r.menuCode===sale.code);
       // Only sales codes with a populated BOM participate in theoretical usage.
       if (!recipe?.items.length) return;
@@ -783,9 +795,18 @@ function buildReport(branch,start,end,source=workflow,allowCentralCoverage=true,
     }});
     if (opening==null) rowIssues.add(`รอยอดนับยกมา ${priorDay(start)}`);
     if (actual==null && !availableOnly) rowIssues.add(`รอยอดนับปลายวัน ${end}`);
+    // Explain a zero BOM deduction so it is not mistaken for a missing recipe.
+    let bomNote='';
+    if(!(totals.get(code).bom>0)){
+      const using=appState.recipes.filter(r=>r.items.some(i=>appState.materials.find(m=>m.id===i.materialId)?.code===code));
+      const sold=using.filter(r=>soldMenus.has(r.menuCode));
+      bomNote=!using.length?'ยังไม่มีเมนูใดใช้วัตถุดิบนี้ในสูตร BOM'
+        :!sold.length?`มี ${using.length} เมนูใช้วัตถุดิบนี้ในสูตร แต่สาขานี้ไม่มียอดขายของเมนูเหล่านั้นในช่วงที่เลือก`
+        :`มียอดขายเมนูที่ใช้วัตถุดิบนี้ ${sold.length} เมนู แต่ยอดตัดสูตรเป็น 0 กรุณาตรวจปริมาณในสูตร`;
+    }
     const t=totals.get(code), ready=rowIssues.size===0, theory=ready?opening+t.in-t.out-waste-t.bom:null;
     const actualUsed=ready&&actual!=null?opening+t.in-t.out-waste-actual:null, overuse=actualUsed!=null?actualUsed-t.bom:null;
-    return {branch,code,name:s.name,unit:s.unit,start,end,openingDate,effectiveEnd,availableOnly,opening,actual,openingAssumed,actualAssumed,...t,waste,ready,theory,actualUsed,overuse,issues:[...rowIssues]};
+    return {branch,code,name:s.name,unit:s.unit,start,end,openingDate,effectiveEnd,availableOnly,opening,actual,openingAssumed,actualAssumed,...t,waste,ready,theory,actualUsed,overuse,bomNote,issues:[...rowIssues]};
   });
 }
 let latestReport=[];
@@ -827,7 +848,7 @@ function stockDifference(r) {
 function varianceBarHtml(d) {
   if(d.pct==null&&!d.noBase)return '<span class="text-slate-400">—</span>';
   const value=d.pct==null?(d.qty<0?100:-100):d.pct===0?0:-d.pct,width=Math.min(Math.abs(value),100)/2;
-  const label=d.pct==null?'สูตร = 0':(value>0?'+':'')+value.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
+  const label=d.pct==null?'ไม่มียอดตัดสูตร':(value>0?'+':'')+value.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
   return `<div class="variance-bar" role="img" aria-label="${esc(d.label+' '+label)}" title="${esc(d.label+' '+label)}${d.pct==null?' · ไม่มียอดตัดตามสูตร แถบเต็มที่ 100%':Math.abs(value)>100?' · แถบเต็มที่ 100%':''}"><span class="variance-bar-fill ${value<0?'variance-bar-negative':'variance-bar-positive'}" style="left:${value<0?50-width:50}%;width:${width}%"></span><span class="variance-bar-axis"></span><span class="variance-bar-label">${label}</span></div>`;
 }
 // Convert a report copy for presentation; stored quantities and BOM stay in base units.
@@ -856,7 +877,7 @@ function reportRowsHtml(rows,withDate) {
       <td class="p-3 text-right stock-theory">${fmt(r.theory)}</td>
       <td class="p-3 text-right stock-actual">${fmt(r.actual)}${r.actualAssumed?'<br><small class="text-slate-500">ไม่ได้นับ (คิดเป็น 0)</small>':r.availableOnly&&r.actual!=null?'<br><small class="text-slate-500">'+esc(r.effectiveEnd)+'</small>':''}</td>
       <td class="p-3 text-right whitespace-nowrap stock-diff-${d.tone}">${d.qty==null?'—':(d.qty>0?'+':'')+fmt(d.qty)+' '+esc(r.unit)}</td>
-      <td class="p-3">${varianceBarHtml(d)}</td><td class="p-3"><span class="stock-badge stock-badge-${d.tone}">${d.label}${pct?' ('+pct+')':''}</span>${!r.ready?'<div class="stock-issues">'+esc(r.issues.join(' / '))+'</div>':r.actual==null?'<div class="stock-issues">ยังไม่มียอดนับจริงสำหรับเทียบผลต่าง</div>':d.pct==null?'<div class="stock-issues">BOM เป็น 0 จึงคำนวณ % ไม่ได้</div>':''}</td></tr>`;
+      <td class="p-3">${varianceBarHtml(d)}</td><td class="p-3"><span class="stock-badge stock-badge-${d.tone}">${d.label}${pct?' ('+pct+')':''}</span>${!r.ready?'<div class="stock-issues">'+esc(r.issues.join(' / '))+'</div>':r.actual==null?'<div class="stock-issues">ยังไม่มียอดนับจริงสำหรับเทียบผลต่าง</div>':d.pct==null?'<div class="stock-issues">'+esc(r.bomNote||'ยอดตัดตามสูตรเป็น 0 จึงคำนวณ % ไม่ได้')+'</div>':''}</td></tr>`;
   }).join('')||`<tr><td colspan="${withDate?12:11}" class="p-6">ยังไม่มีข้อมูลสำหรับรายงาน</td></tr>`;
 }
 const originalSetVarianceViewType=setVarianceViewType;
