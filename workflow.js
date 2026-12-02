@@ -821,13 +821,14 @@ function stockDifference(r) {
   if(!r.ready)return {qty:null,pct:null,label:'รอข้อมูล',tone:'pending'};
   if(r.overuse==null)return {qty:null,pct:null,label:'คำนวณยอดคงเหลือแล้ว',tone:'pending'};
   const qty=Math.abs(r.overuse)<0.000001?0:-r.overuse;
-  return {qty,pct:r.bom>0?qty/r.bom*100:qty===0?0:null,label:qty<0?'ใช้เกินสูตร':qty>0?'ใช้น้อยกว่าสูตร':'ตรงตามสูตร',tone:qty<0?'short':qty>0?'surplus':'equal'};
+  // BOM = 0 has no percentage base; keep pct null but let the bar show a full-width bar.
+  return {qty,noBase:!(r.bom>0)&&qty!==0,pct:r.bom>0?qty/r.bom*100:qty===0?0:null,label:qty<0?'ใช้เกินสูตร':qty>0?'ใช้น้อยกว่าสูตร':'ตรงตามสูตร',tone:qty<0?'short':qty>0?'surplus':'equal'};
 }
 function varianceBarHtml(d) {
-  if(d.pct==null)return '<span class="text-slate-400">—</span>';
-  const value=d.pct===0?0:-d.pct,width=Math.min(Math.abs(value),100)/2;
-  const label=(value>0?'+':'')+value.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
-  return `<div class="variance-bar" role="img" aria-label="${esc(d.label+' '+label)}" title="${esc(d.label+' '+label)}${Math.abs(value)>100?' · แถบเต็มที่ 100%':''}"><span class="variance-bar-fill ${value<0?'variance-bar-negative':'variance-bar-positive'}" style="left:${value<0?50-width:50}%;width:${width}%"></span><span class="variance-bar-axis"></span><span class="variance-bar-label">${label}</span></div>`;
+  if(d.pct==null&&!d.noBase)return '<span class="text-slate-400">—</span>';
+  const value=d.pct==null?(d.qty<0?100:-100):d.pct===0?0:-d.pct,width=Math.min(Math.abs(value),100)/2;
+  const label=d.pct==null?'สูตร = 0':(value>0?'+':'')+value.toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
+  return `<div class="variance-bar" role="img" aria-label="${esc(d.label+' '+label)}" title="${esc(d.label+' '+label)}${d.pct==null?' · ไม่มียอดตัดตามสูตร แถบเต็มที่ 100%':Math.abs(value)>100?' · แถบเต็มที่ 100%':''}"><span class="variance-bar-fill ${value<0?'variance-bar-negative':'variance-bar-positive'}" style="left:${value<0?50-width:50}%;width:${width}%"></span><span class="variance-bar-axis"></span><span class="variance-bar-label">${label}</span></div>`;
 }
 // Convert a report copy for presentation; stored quantities and BOM stay in base units.
 function reportDisplayRow(row) {
